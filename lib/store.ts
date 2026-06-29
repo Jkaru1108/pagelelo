@@ -1,0 +1,401 @@
+import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+import {
+  DEFAULT_TEXT_STYLE,
+  SEED_CARDS,
+  STORAGE_KEY,
+  getSize,
+} from "./constants";
+import { gridFor } from "./layout";
+import type {
+  Card,
+  PageData,
+  ScreenId,
+  TextStyle,
+  ThemeId,
+} from "./types";
+import { clamp, round, uid } from "./utils";
+
+const ZOOM_MIN = 40;
+const ZOOM_MAX = 220;
+const HISTORY_LIMIT = 60;
+
+interface HistorySnap {
+  pages: PageData[];
+  activePageId: string;
+}
+
+function makeCard(
+  partial: Partial<Card> & Pick<Card, "x" | "y" | "w" | "h">,
+): Card {
+  return {
+    id: uid("card"),
+    title: "Untitled",
+    body: "",
+    emoji: "📝",
+    style: { ...DEFAULT_TEXT_STYLE },
+    ...partial,
+  };
+}
+
+function seedPages(sizeId: string): PageData[] {
+  const grid = gridFor(getSize(sizeId));
+  const cards = SEED_CARDS.map((c, i) => {
+    const { x, y } = grid.slot(i);
+    return makeCard({
+      title: c.title,
+      emoji: c.emoji,
+      body: "",
+      x: round(x),
+      y: round(y),
+      w: round(grid.cellW),
+      h: round(grid.cellH),
+    });
+  });
+  return [{ id: uid("page"), cards }];
+}
+
+/** Re-flow every card on every page into the grid for a new size. */
+function relayout(pages: PageData[], sizeId: string): PageData[] {
+  const grid = gridFor(getSize(sizeId));
+  return pages.map((page) => ({
+    ...page,
+    cards: page.cards.map((card, i) => {
+      const { x, y } = grid.slot(i % grid.slotsPerPage);
+      return {
+        ...card,
+        x: round(x),
+        y: round(y),
+        w: round(grid.cellW),
+        h: round(grid.cellH),
+      };
+    }),
+  }));
+}
+
+export interface AppState {
+  hydrated: boolean;
+  screen: ScreenId;
+  zoom: number;
+
+  docTitle: string;
+  sizeId: string;
+  themeId: ThemeId;
+  pages: PageData[];
+  activePageId: string;
+  selectedCardId: string | null;
+  defaultStyle: TextStyle;
+
+  past: HistorySnap[];
+  future: HistorySnap[];
+
+  // navigation
+  setScreen: (screen: ScreenId) => void;
+
+  // onboarding
+  setSize: (sizeId: string) => void;
+  setTheme: (themeId: ThemeId) => void;
+  setDocTitle: (title: string) => void;
+
+  // cards
+  addCard: () => void;
+  deleteCard: (id: string) => void;
+  duplicateCard: (id: string) => void;
+  selectCard: (id: string | null) => void;
+  updateCard: (id: string, patch: Partial<Card>) => void;
+  moveCard: (id: string, x: number, y: number) => void;
+  resizeCard: (id: string, w: number, h: number, x?: number, y?: number) => void;
+  setPageCards: (pageId: string, cards: Card[]) => void;
+
+  // pages
+  addPage: () => void;
+  deletePage: (pageId: string) => void;
+  setActivePage: (pageId: string) => void;
+
+  // styling
+  patchStyle: (patch: Partial<TextStyle>) => void;
+
+  // view
+  setZoom: (zoom: number) => void;
+
+  // history
+  commit: () => void;
+  undo: () => void;
+  redo: () => void;
+
+  reset: () => void;
+}
+
+function initialProject() {
+  const sizeId = "note";
+  const pages = seedPages(sizeId);
+  return {
+    docTitle: "My Notes",
+    sizeId,
+    themeId: "clean" as ThemeId,
+    pages,
+    activePageId: pages[0].id,
+    selectedCardId: null,
+    defaultStyle: { ...DEFAULT_TEXT_STYLE },
+  };
+}
+
+export const useStore = create<AppState>()(
+  persist(
+    (set, get) => ({
+      hydrated: false,
+      screen: "landing",
+      zoom: 100,
+      past: [],
+      future: [],
+      ...initialProject(),
+
+      setScreen: (screen) => set({ screen }),
+
+      setSize: (sizeId) =>
+        set((s) => ({ sizeId, pages: relayout(s.pages, sizeId) })),
+
+      setTheme: (themeId) => set({ themeId }),
+
+      setDocTitle: (docTitle) => set({ docTitle }),
+
+      addCard: () => {
+        get().commit();
+        set((s) => {
+          const grid = gridFor(getSize(s.sizeId));
+          const pageIdx = s.pages.findIndex((p) => p.id === s.activePageId);
+          const page = s.pages[pageIdx] ?? s.pages[0];
+
+          // Page full -> spill onto a fresh page (natural pagination).
+          if (page.cards.length >= grid.slotsPerPage) {
+            const { x, y } = grid.slot(0);
+            const card = makeCard({
+              title: "New card",
+              emoji: "✏️",
+              x: round(x),
+              y: round(y),
+              w: round(grid.cellW),
+              h: round(grid.cellH),
+              style: { ...s.defaultStyle },
+            });
+            const newPage: PageData = { id: uid("page"), cards: [card] };
+            return {
+              pages: [...s.pages, newPage],
+              activePageId: newPage.id,
+              selectedCardId: card.id,
+            };
+          }
+
+          const { x, y } = grid.slot(page.cards.length);
+          const card = makeCard({
+            title: "New card",
+            emoji: "✏️",
+            x: round(x),
+            y: round(y),
+            w: round(grid.cellW),
+            h: round(grid.cellH),
+            style: { ...s.defaultStyle },
+          });
+          const pages = s.pages.map((p) =>
+            p.id === page.id ? { ...p, cards: [...p.cards, card] } : p,
+          );
+          return { pages, selectedCardId: card.id };
+        });
+      },
+
+      deleteCard: (id) => {
+        get().commit();
+        set((s) => ({
+          pages: s.pages.map((p) => ({
+            ...p,
+            cards: p.cards.filter((c) => c.id !== id),
+          })),
+          selectedCardId: s.selectedCardId === id ? null : s.selectedCardId,
+        }));
+      },
+
+      duplicateCard: (id) => {
+        get().commit();
+        set((s) => {
+          let newId: string | null = null;
+          const pages = s.pages.map((p) => {
+            const idx = p.cards.findIndex((c) => c.id === id);
+            if (idx === -1) return p;
+            const src = p.cards[idx];
+            const copy = makeCard({
+              ...src,
+              x: round(clamp(src.x + 6, 0, 210 - src.w)),
+              y: round(clamp(src.y + 6, 0, 297 - src.h)),
+              style: { ...src.style },
+            });
+            newId = copy.id;
+            const cards = [...p.cards];
+            cards.splice(idx + 1, 0, copy);
+            return { ...p, cards };
+          });
+          return { pages, selectedCardId: newId ?? s.selectedCardId };
+        });
+      },
+
+      selectCard: (id) => set({ selectedCardId: id }),
+
+      updateCard: (id, patch) =>
+        set((s) => ({
+          pages: s.pages.map((p) => ({
+            ...p,
+            cards: p.cards.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+          })),
+        })),
+
+      moveCard: (id, x, y) =>
+        set((s) => ({
+          pages: s.pages.map((p) => ({
+            ...p,
+            cards: p.cards.map((c) =>
+              c.id === id ? { ...c, x: round(x), y: round(y) } : c,
+            ),
+          })),
+        })),
+
+      resizeCard: (id, w, h, x, y) =>
+        set((s) => ({
+          pages: s.pages.map((p) => ({
+            ...p,
+            cards: p.cards.map((c) =>
+              c.id === id
+                ? {
+                    ...c,
+                    w: round(w),
+                    h: round(h),
+                    x: x !== undefined ? round(x) : c.x,
+                    y: y !== undefined ? round(y) : c.y,
+                  }
+                : c,
+            ),
+          })),
+        })),
+
+      setPageCards: (pageId, cards) => {
+        get().commit();
+        set((s) => ({
+          pages: s.pages.map((p) => (p.id === pageId ? { ...p, cards } : p)),
+        }));
+      },
+
+      addPage: () => {
+        get().commit();
+        set((s) => {
+          const page: PageData = { id: uid("page"), cards: [] };
+          return {
+            pages: [...s.pages, page],
+            activePageId: page.id,
+            selectedCardId: null,
+          };
+        });
+      },
+
+      deletePage: (pageId) => {
+        get().commit();
+        set((s) => {
+          if (s.pages.length <= 1) return s;
+          const idx = s.pages.findIndex((p) => p.id === pageId);
+          const pages = s.pages.filter((p) => p.id !== pageId);
+          const activePageId =
+            s.activePageId === pageId
+              ? pages[Math.max(0, idx - 1)].id
+              : s.activePageId;
+          return { pages, activePageId, selectedCardId: null };
+        });
+      },
+
+      setActivePage: (pageId) =>
+        set({ activePageId: pageId, selectedCardId: null }),
+
+      patchStyle: (patch) =>
+        set((s) => {
+          if (s.selectedCardId) {
+            return {
+              pages: s.pages.map((p) => ({
+                ...p,
+                cards: p.cards.map((c) =>
+                  c.id === s.selectedCardId
+                    ? { ...c, style: { ...c.style, ...patch } }
+                    : c,
+                ),
+              })),
+              defaultStyle: { ...s.defaultStyle, ...patch },
+            };
+          }
+          return { defaultStyle: { ...s.defaultStyle, ...patch } };
+        }),
+
+      setZoom: (zoom) => set({ zoom: clamp(Math.round(zoom), ZOOM_MIN, ZOOM_MAX) }),
+
+      commit: () =>
+        set((s) => ({
+          past: [
+            ...s.past.slice(-(HISTORY_LIMIT - 1)),
+            { pages: s.pages, activePageId: s.activePageId },
+          ],
+          future: [],
+        })),
+
+      undo: () =>
+        set((s) => {
+          if (s.past.length === 0) return s;
+          const prev = s.past[s.past.length - 1];
+          return {
+            past: s.past.slice(0, -1),
+            future: [
+              { pages: s.pages, activePageId: s.activePageId },
+              ...s.future,
+            ].slice(0, HISTORY_LIMIT),
+            pages: prev.pages,
+            activePageId: prev.activePageId,
+            selectedCardId: null,
+          };
+        }),
+
+      redo: () =>
+        set((s) => {
+          if (s.future.length === 0) return s;
+          const nextSnap = s.future[0];
+          return {
+            future: s.future.slice(1),
+            past: [
+              ...s.past.slice(-(HISTORY_LIMIT - 1)),
+              { pages: s.pages, activePageId: s.activePageId },
+            ],
+            pages: nextSnap.pages,
+            activePageId: nextSnap.activePageId,
+            selectedCardId: null,
+          };
+        }),
+
+      reset: () =>
+        set({
+          screen: "landing",
+          zoom: 100,
+          past: [],
+          future: [],
+          ...initialProject(),
+        }),
+    }),
+    {
+      name: STORAGE_KEY,
+      storage: createJSONStorage(() => localStorage),
+      skipHydration: true,
+      partialize: (s) => ({
+        screen: s.screen,
+        docTitle: s.docTitle,
+        sizeId: s.sizeId,
+        themeId: s.themeId,
+        pages: s.pages,
+        activePageId: s.activePageId,
+        defaultStyle: s.defaultStyle,
+      }),
+    },
+  ),
+);
+
+export { ZOOM_MIN, ZOOM_MAX };
