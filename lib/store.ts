@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import {
   DEFAULT_TEXT_STYLE,
+  SCREEN_ORDER,
   SEED_CARDS,
   STORAGE_KEY,
   getSize,
@@ -74,8 +75,9 @@ function relayout(pages: PageData[], sizeId: string): PageData[] {
 }
 
 export interface AppState {
-  hydrated: boolean;
   screen: ScreenId;
+  /** Furthest step index the user has legitimately reached (flow gating). */
+  progress: number;
   zoom: number;
 
   docTitle: string;
@@ -143,14 +145,22 @@ function initialProject() {
 export const useStore = create<AppState>()(
   persist(
     (set, get) => ({
-      hydrated: false,
       screen: "landing",
+      progress: 0,
       zoom: 100,
       past: [],
       future: [],
       ...initialProject(),
 
-      setScreen: (screen) => set({ screen }),
+      // Flow gating: users can move back freely, but may only advance one
+      // step past the furthest step they have already completed. This makes
+      // it impossible to deep-jump to Export without finishing the flow.
+      setScreen: (screen) =>
+        set((s) => {
+          const target = SCREEN_ORDER.indexOf(screen);
+          if (target === -1 || target > s.progress + 1) return s;
+          return { screen, progress: Math.max(s.progress, target) };
+        }),
 
       setSize: (sizeId) =>
         set((s) => ({ sizeId, pages: relayout(s.pages, sizeId) })),
@@ -375,6 +385,7 @@ export const useStore = create<AppState>()(
       reset: () =>
         set({
           screen: "landing",
+          progress: 0,
           zoom: 100,
           past: [],
           future: [],
@@ -385,8 +396,23 @@ export const useStore = create<AppState>()(
       name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
+      version: 2,
+      // v1 payloads persisted `screen`, which made "/" resume mid-flow.
+      // Strip it and derive flow progress so old users keep their access.
+      migrate: (persisted) => {
+        const old = persisted as Partial<AppState> & { screen?: ScreenId };
+        const { screen, ...rest } = old;
+        const fromScreen = screen ? SCREEN_ORDER.indexOf(screen) : 0;
+        return {
+          ...rest,
+          progress: Math.max(rest.progress ?? 0, fromScreen),
+        };
+      },
+      // Note: `screen` is deliberately NOT persisted — "/" must always boot
+      // on the Landing screen. Project data + flow progress are preserved,
+      // so selections and cards survive reloads without resetting.
       partialize: (s) => ({
-        screen: s.screen,
+        progress: s.progress,
         docTitle: s.docTitle,
         sizeId: s.sizeId,
         themeId: s.themeId,

@@ -1,11 +1,21 @@
 import type {
   CardSizeOption,
+  ScreenId,
   TextStyle,
   ThemeId,
   ThemeOption,
 } from "./types";
 
 export const A4 = { wmm: 210, hmm: 297 } as const;
+
+/** Canonical onboarding/editor flow order. */
+export const SCREEN_ORDER: ScreenId[] = [
+  "landing",
+  "size",
+  "theme",
+  "editor",
+  "export",
+];
 
 export const CARD_SIZES: CardSizeOption[] = [
   { id: "note", label: "10 × 7 cm", sub: "Study notes", wmm: 100, hmm: 70 },

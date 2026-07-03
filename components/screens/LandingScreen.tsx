@@ -10,6 +10,8 @@ import { ArrowRight, Sparkles } from "@/components/ui/Icons";
 
 export function LandingScreen() {
   const setScreen = useStore((s) => s.setScreen);
+  // A returning user who already reached the editor can resume their project.
+  const canResume = useStore((s) => s.progress >= 3);
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-canvas">
@@ -61,7 +63,7 @@ export function LandingScreen() {
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2, ease: EASE }}
-          className="mt-10"
+          className="mt-10 flex flex-col items-center gap-3 sm:flex-row"
         >
           <Button
             size="lg"
@@ -71,6 +73,15 @@ export function LandingScreen() {
           >
             Start Creating
           </Button>
+          {canResume && (
+            <Button
+              size="lg"
+              variant="secondary"
+              onClick={() => setScreen("editor")}
+            >
+              Resume Project
+            </Button>
+          )}
         </motion.div>
 
         <motion.p

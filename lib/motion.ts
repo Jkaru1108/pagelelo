@@ -1,13 +1,6 @@
 import type { Transition, Variants } from "framer-motion";
-import type { ScreenId } from "./types";
 
-export const SCREEN_ORDER: ScreenId[] = [
-  "landing",
-  "size",
-  "theme",
-  "editor",
-  "export",
-];
+export { SCREEN_ORDER } from "./constants";
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
