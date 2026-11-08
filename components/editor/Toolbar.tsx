@@ -83,6 +83,8 @@ export function Toolbar() {
     return page?.cards.find((c) => c.id === selectedCardId);
   }, [pages, activePageId, selectedCardId]);
 
+  if (!selectedCardId) return null;
+
   const style: TextStyle = selectedCard?.style ?? defaultStyle;
 
   const setAlign = (align: TextAlign) => patchStyle({ align });

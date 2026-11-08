@@ -3,7 +3,6 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import {
   DEFAULT_TEXT_STYLE,
   SCREEN_ORDER,
-  SEED_CARDS,
   STORAGE_KEY,
   getSize,
 } from "./constants";
@@ -31,29 +30,16 @@ function makeCard(
 ): Card {
   return {
     id: uid("card"),
-    title: "Untitled",
+    title: "",
     body: "",
-    emoji: "📝",
+    emoji: undefined,
     style: { ...DEFAULT_TEXT_STYLE },
     ...partial,
   };
 }
 
-function seedPages(sizeId: string): PageData[] {
-  const grid = gridFor(getSize(sizeId));
-  const cards = SEED_CARDS.map((c, i) => {
-    const { x, y } = grid.slot(i);
-    return makeCard({
-      title: c.title,
-      emoji: c.emoji,
-      body: "",
-      x: round(x),
-      y: round(y),
-      w: round(grid.cellW),
-      h: round(grid.cellH),
-    });
-  });
-  return [{ id: uid("page"), cards }];
+function seedPages(): PageData[] {
+  return [{ id: uid("page"), cards: [] }];
 }
 
 /** Re-flow every card on every page into the grid for a new size. */
@@ -130,7 +116,7 @@ export interface AppState {
 
 function initialProject() {
   const sizeId = "note";
-  const pages = seedPages(sizeId);
+  const pages = seedPages();
   return {
     docTitle: "My Notes",
     sizeId,
@@ -176,30 +162,14 @@ export const useStore = create<AppState>()(
           const pageIdx = s.pages.findIndex((p) => p.id === s.activePageId);
           const page = s.pages[pageIdx] ?? s.pages[0];
 
-          // Page full -> spill onto a fresh page (natural pagination).
+          // Keep the user on the current paper. New pages are intentional.
           if (page.cards.length >= grid.slotsPerPage) {
-            const { x, y } = grid.slot(0);
-            const card = makeCard({
-              title: "New card",
-              emoji: "✏️",
-              x: round(x),
-              y: round(y),
-              w: round(grid.cellW),
-              h: round(grid.cellH),
-              style: { ...s.defaultStyle },
-            });
-            const newPage: PageData = { id: uid("page"), cards: [card] };
-            return {
-              pages: [...s.pages, newPage],
-              activePageId: newPage.id,
-              selectedCardId: card.id,
-            };
+            return s;
           }
 
           const { x, y } = grid.slot(page.cards.length);
           const card = makeCard({
-            title: "New card",
-            emoji: "✏️",
+            title: "",
             x: round(x),
             y: round(y),
             w: round(grid.cellW),
@@ -396,15 +366,61 @@ export const useStore = create<AppState>()(
       name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      version: 2,
+      version: 7,
       // v1 payloads persisted `screen`, which made "/" resume mid-flow.
       // Strip it and derive flow progress so old users keep their access.
       migrate: (persisted) => {
         const old = persisted as Partial<AppState> & { screen?: ScreenId };
         const { screen, ...rest } = old;
         const fromScreen = screen ? SCREEN_ORDER.indexOf(screen) : 0;
+        const demoTitles = new Set([
+          "Cell Structure",
+          "Mitochondria",
+          "Photosynthesis",
+          "Plant Cell",
+          "New card",
+          "Untitled",
+        ]);
+        const cards = rest.pages?.flatMap((page) => page.cards) ?? [];
+        const isUntouchedDemo =
+          cards.length > 0 &&
+          cards.every(
+            (card) =>
+              demoTitles.has(card.title) &&
+              card.body.trim() === "",
+          );
+        const isBlankStarter =
+          cards.length > 1 &&
+          cards.every((card) => !card.title.trim() && !card.body.trim());
+        const starterCard = cards.length === 1 ? cards[0] : undefined;
+        const hasAccidentalStarterText =
+          starterCard &&
+          !starterCard.body.trim() &&
+          /^[a-z]{6,}$/i.test(starterCard.title.trim());
+        const blankPage = {
+          id: uid("page"),
+          cards: isBlankStarter || hasAccidentalStarterText
+            ? [{ ...(starterCard ?? cards[0]), title: "", body: "" }]
+            : [],
+        };
+        const pages = (isUntouchedDemo || isBlankStarter || hasAccidentalStarterText
+          ? [blankPage]
+          : rest.pages ?? []
+        ).map((page) => ({
+          ...page,
+          cards: page.cards.map((card) => {
+            const style = Object.fromEntries(
+              Object.entries(card.style).filter(([key]) => key !== "highlightColor"),
+            ) as TextStyle;
+            return { ...card, style };
+          }),
+        }));
         return {
           ...rest,
+          pages,
+          activePageId: isUntouchedDemo || isBlankStarter || hasAccidentalStarterText
+            ? blankPage.id
+            : rest.activePageId,
           progress: Math.max(rest.progress ?? 0, fromScreen),
         };
       },

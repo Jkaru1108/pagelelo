@@ -6,10 +6,8 @@ import { gridFor } from "@/lib/layout";
 import { useStore } from "@/lib/store";
 import type { Card } from "@/lib/types";
 import { cn, round } from "@/lib/utils";
-import { MiniCard } from "@/components/card/Thumbs";
 import { Popover } from "@/components/ui/Popover";
 import {
-  Bulb,
   Copy,
   DotsVertical,
   Grip,
@@ -20,7 +18,6 @@ import {
 export function CardListPanel() {
   const pages = useStore((s) => s.pages);
   const activePageId = useStore((s) => s.activePageId);
-  const themeId = useStore((s) => s.themeId);
   const sizeId = useStore((s) => s.sizeId);
   const selectedCardId = useStore((s) => s.selectedCardId);
   const selectCard = useStore((s) => s.selectCard);
@@ -43,9 +40,14 @@ export function CardListPanel() {
   return (
     <aside className="no-print flex w-[256px] shrink-0 flex-col border-r border-slate-200/80 bg-white/70 backdrop-blur-xl">
       <div className="px-5 pb-3 pt-5">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          Cards on this page
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Cards on this page
+          </h2>
+          <span className="rounded-full bg-soft/15 px-2 py-0.5 text-xs font-semibold text-brand-2">
+            {page.cards.length}
+          </span>
+        </div>
       </div>
 
       <div className="soft-scroll flex-1 overflow-y-auto px-4">
@@ -72,13 +74,13 @@ export function CardListPanel() {
                 <div
                   onClick={() => selectCard(card.id)}
                   className={cn(
-                    "cursor-pointer rounded-2xl border bg-white p-2.5 transition-colors",
+                    "cursor-pointer rounded-2xl border bg-white px-3 py-3 transition-colors",
                     selected
                       ? "border-transparent ring-2 ring-brand shadow-glow"
                       : "border-slate-200 hover:border-slate-300",
                   )}
                 >
-                  <div className="mb-2 flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <span className="cursor-grab text-slate-300 active:cursor-grabbing">
                       <Grip className="text-[16px]" />
                     </span>
@@ -86,7 +88,7 @@ export function CardListPanel() {
                       {i + 1}
                     </span>
                     <span className="flex-1 truncate text-sm font-medium text-ink">
-                      {card.title || "Untitled"}
+                      {card.title || `Card ${i + 1}`}
                     </span>
                     <span onClick={(e) => e.stopPropagation()}>
                       <Popover
@@ -122,9 +124,6 @@ export function CardListPanel() {
                       </Popover>
                     </span>
                   </div>
-                  <div className="overflow-hidden rounded-lg ring-1 ring-slate-100">
-                    <MiniCard card={card} themeId={themeId} width={206} />
-                  </div>
                 </div>
               </Reorder.Item>
             );
@@ -140,14 +139,11 @@ export function CardListPanel() {
           <Plus className="text-[17px]" /> Add Card
         </button>
 
-        <div className="rounded-2xl bg-soft/10 p-3">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-brand-2">
-            <Bulb className="text-[15px]" /> Tip
-          </div>
-          <p className="mt-1 text-xs leading-snug text-slate-500">
-            Drag &amp; drop cards to rearrange them on the page.
-          </p>
-        </div>
+        <p className="text-center text-xs text-slate-400">
+          {page.cards.length >= gridFor(getSize(sizeId)).slotsPerPage
+            ? "This paper is full. Add a new page to continue."
+            : "Cards are added to this paper in order."}
+        </p>
       </div>
     </aside>
   );

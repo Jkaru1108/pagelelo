@@ -14,31 +14,20 @@ export interface GridInfo {
   slot: (index: number) => { x: number; y: number };
 }
 
-/**
- * Computes a tidy grid for a given card size that fills the A4 usable width
- * without ever upscaling a card beyond its natural width. Cards preserve their
- * aspect ratio, so the layout always looks balanced (matches the reference UI).
- */
+/** Computes a printable grid using the selected card's real dimensions. */
 export function gridFor(size: CardSizeOption): GridInfo {
   const usableW = A4.wmm - LAYOUT.margin * 2;
   const usableH = A4.hmm - LAYOUT.margin * 2;
-  const aspect = size.wmm / size.hmm;
-
-  let cols = 4;
-  for (const c of [1, 2, 3, 4]) {
-    const w = (usableW - (c - 1) * LAYOUT.gap) / c;
-    if (w <= size.wmm) {
-      cols = c;
-      break;
-    }
-  }
-
-  const cellW = (usableW - (cols - 1) * LAYOUT.gap) / cols;
-  const cellH = cellW / aspect;
+  const cols = Math.max(
+    1,
+    Math.floor((usableW + LAYOUT.gap) / (size.wmm + LAYOUT.gap)),
+  );
   const rows = Math.max(
     1,
-    Math.floor((usableH + LAYOUT.gap) / (cellH + LAYOUT.gap)),
+    Math.floor((usableH + LAYOUT.gap) / (size.hmm + LAYOUT.gap)),
   );
+  const cellW = size.wmm;
+  const cellH = size.hmm;
 
   return {
     cols,

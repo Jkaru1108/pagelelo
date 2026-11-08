@@ -33,17 +33,19 @@ export function CardView({ card, themeId }: { card: Card; themeId: ThemeId }) {
       <CardLines card={card} theme={theme} />
       <CardMargin theme={theme} />
       <CardEmoji card={card} />
-      <div
-        style={{
-          position: "absolute",
-          left: pad + (theme.marker ? mmToPx(3) : 0),
-          right: pad,
-          top: pad,
-          ...titleStyle(card, theme),
-        }}
-      >
-        {card.title || "Untitled"}
-      </div>
+      {card.title && (
+        <div
+          style={{
+            position: "absolute",
+            left: pad + (theme.marker ? mmToPx(3) : 0),
+            right: pad,
+            top: pad,
+            ...titleStyle(card, theme),
+          }}
+        >
+          {card.title}
+        </div>
+      )}
       {card.body.trim() && (
         <div
           style={{

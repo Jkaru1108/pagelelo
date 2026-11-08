@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { A4, EMOJIS } from "@/lib/constants";
+import { AnimatePresence, motion } from "framer-motion";
+import { createPortal } from "react-dom";
+import { A4, EMOJIS, FONTS } from "@/lib/constants";
 import { useStore } from "@/lib/store";
 import type { Card, ThemeId } from "@/lib/types";
-import { clamp, cn, mmToPx, pxToMm } from "@/lib/utils";
+import { clamp, mmToPx, pxToMm } from "@/lib/utils";
 import {
   CARD_PAD_MM,
   CardAccentBar,
@@ -35,44 +37,32 @@ interface DragState {
 
 export function CanvasCard({
   card,
+  cardNumber,
   themeId,
   displayScale,
   selected,
 }: {
   card: Card;
+  cardNumber: number;
   themeId: ThemeId;
   displayScale: number;
   selected: boolean;
 }) {
   const theme = getThemeStyle(themeId);
   const pad = mmToPx(CARD_PAD_MM);
+  const editorScale = Math.min(
+    1.55,
+    920 / mmToPx(card.w),
+    680 / mmToPx(card.h),
+  );
   const dragRef = useRef<DragState | null>(null);
-  const titleRef = useRef<HTMLDivElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const [editing, setEditing] = useState(false);
   const [grabbing, setGrabbing] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const editDirty = useRef(false);
-
-  const editInput = (patch: Partial<Card>) => {
-    if (!editDirty.current) {
-      editDirty.current = true;
-      useStore.getState().commit();
-    }
-    useStore.getState().updateCard(card.id, patch);
-  };
-
-  // Keep uncontrolled editables in sync without disturbing the caret.
-  useEffect(() => {
-    if (titleRef.current && document.activeElement !== titleRef.current) {
-      titleRef.current.textContent = card.title;
-    }
-  }, [card.title]);
-  useEffect(() => {
-    if (bodyRef.current && document.activeElement !== bodyRef.current) {
-      bodyRef.current.textContent = card.body;
-    }
-  }, [card.body]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(card.title);
+  const [draftBody, setDraftBody] = useState(card.body);
+  const [draftEmoji, setDraftEmoji] = useState(card.emoji ?? "");
+  const [draftStyle, setDraftStyle] = useState(card.style);
 
   // Stable pointer listeners (created once) that read live state from refs.
   const listeners = useRef<{
@@ -119,7 +109,6 @@ export function CanvasCard({
   }
 
   const beginDrag = (e: React.PointerEvent, mode: "drag" | "resize") => {
-    if (editing) return;
     e.preventDefault();
     useStore.getState().selectCard(card.id);
     dragRef.current = {
@@ -151,25 +140,29 @@ export function CanvasCard({
     };
   }, []);
 
-  const enterEdit = (which: "title" | "body") => {
-    editDirty.current = false;
-    setEditing(true);
-    requestAnimationFrame(() => {
-      const el = which === "title" ? titleRef.current : bodyRef.current;
-      el?.focus();
-      const sel = window.getSelection();
-      if (el && sel) {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        range.collapse(false);
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
-    });
+  const openEditor = () => {
+    setDraftTitle(card.title);
+    setDraftBody(card.body);
+    setDraftEmoji(card.emoji ?? "");
+    setDraftStyle(card.style);
+    setModalOpen(true);
   };
 
-  const commit = () => {
-    setEditing(false);
+  const saveEditor = () => {
+    useStore.getState().commit();
+    useStore.getState().updateCard(card.id, {
+      title: draftTitle,
+      body: draftBody,
+      emoji: draftEmoji || undefined,
+      style: draftStyle,
+    });
+    setModalOpen(false);
+    useStore.getState().selectCard(null);
+  };
+
+  const closeEditor = () => {
+    setModalOpen(false);
+    useStore.getState().selectCard(null);
   };
 
   const cycleEmoji = () => {
@@ -182,11 +175,15 @@ export function CanvasCard({
   return (
     <div
       onPointerDown={(e) => beginDrag(e, "drag")}
-      onDoubleClick={(e) => {
-        const t = e.target as HTMLElement;
-        enterEdit(t === bodyRef.current ? "body" : "title");
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("button")) return;
+        openEditor();
       }}
-      className={cn("absolute touch-none", editing ? "cursor-text" : "cursor-grab")}
+      onDoubleClick={(e) => {
+        e.preventDefault();
+        openEditor();
+      }}
+      className="absolute touch-none cursor-grab"
       style={{
         left: mmToPx(card.x),
         top: mmToPx(card.y),
@@ -258,47 +255,36 @@ export function CanvasCard({
           </>
         )}
 
-        {/* title */}
-        <div
-          ref={titleRef}
-          contentEditable={editing}
-          suppressContentEditableWarning
-          data-placeholder="Title"
-          onPointerDown={(e) => editing && e.stopPropagation()}
-          onInput={(e) =>
-            editInput({ title: e.currentTarget.textContent ?? "" })
-          }
-          onBlur={commit}
-          className="outline-none"
-          style={{
-            position: "absolute",
-            left: pad + (theme.marker ? mmToPx(3) : 0),
-            right: pad + mmToPx(card.w) * 0.22,
-            top: pad,
-            ...titleStyle(card, theme),
-          }}
-        />
-
-        {/* body */}
-        <div
-          ref={bodyRef}
-          contentEditable={editing}
-          suppressContentEditableWarning
-          data-placeholder="Double-click to add notes…"
-          onPointerDown={(e) => editing && e.stopPropagation()}
-          onInput={(e) => editInput({ body: e.currentTarget.textContent ?? "" })}
-          onBlur={commit}
-          className="outline-none"
-          style={{
-            position: "absolute",
-            left: pad + (theme.marker ? mmToPx(3) : 0),
-            right: pad,
-            top: titleOffsetPx(card),
-            bottom: pad,
-            overflow: "hidden",
-            ...bodyTextStyle(card, theme),
-          }}
-        />
+        {card.title && (
+          <div
+            className="outline-none"
+            style={{
+              position: "absolute",
+              left: pad + (theme.marker ? mmToPx(3) : 0),
+              right: pad + mmToPx(card.w) * 0.22,
+              top: pad,
+              ...titleStyle(card, theme),
+            }}
+          >
+            {card.title}
+          </div>
+        )}
+        {card.body && (
+          <div
+            className="outline-none"
+            style={{
+              position: "absolute",
+              left: pad + (theme.marker ? mmToPx(3) : 0),
+              right: pad,
+              top: titleOffsetPx(card),
+              bottom: pad,
+              overflow: "hidden",
+              ...bodyTextStyle(card, theme),
+            }}
+          >
+            {card.body}
+          </div>
+        )}
       </div>
 
       {/* selection chrome */}
@@ -333,6 +319,191 @@ export function CanvasCard({
           />
         </>
       )}
+
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {modalOpen && (
+              <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-3 sm:p-5 md:left-[256px] md:right-[228px] md:top-16"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={closeEditor}
+              >
+                <motion.div
+            initial={{ opacity: 0, scale: 0.72, y: 30 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.82, y: 18 }}
+            transition={{ type: "spring", stiffness: 280, damping: 24 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit card"
+                  className="flex max-h-[96vh] w-full max-w-[1320px] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-float sm:p-6"
+                  onClick={(e) => e.stopPropagation()}
+                >
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Card {cardNumber}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeEditor}
+                className="rounded-xl px-3 py-1.5 text-sm text-slate-500 hover:bg-slate-100"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="mt-5 min-h-0 flex-1 overflow-auto rounded-2xl bg-slate-100 p-4 sm:p-8">
+              <div className="mx-auto w-fit rounded-xl shadow-float">
+                <div
+                  className="relative overflow-hidden"
+                  style={{
+                    width: mmToPx(card.w) * editorScale,
+                    height: mmToPx(card.h) * editorScale,
+                  }}
+                >
+                  <div
+                    className="relative overflow-hidden"
+                    style={{
+                      width: mmToPx(card.w),
+                      height: mmToPx(card.h),
+                      transform: `scale(${editorScale})`,
+                      transformOrigin: "top left",
+                      background: theme.surfaceCss ?? theme.surface,
+                      border: `${theme.borderWidth}px solid ${theme.border}`,
+                      borderRadius: mmToPx(3),
+                    }}
+                  >
+                    <CardLines card={{ ...card, style: draftStyle }} theme={theme} />
+                    <CardMargin theme={theme} />
+                    <input
+                      value={draftTitle}
+                      onChange={(e) => setDraftTitle(e.target.value)}
+                      aria-label="Card title"
+                      placeholder="Card heading"
+                      className="absolute bg-transparent p-0 outline-none placeholder:text-slate-300"
+                      style={{
+                        left: pad,
+                        right: pad,
+                        top: pad,
+                        fontFamily: draftStyle.fontFamily,
+                        fontSize: draftStyle.fontSize + 1,
+                        fontWeight: 600,
+                        lineHeight: 1.25,
+                        color: theme.titleMode === "gradient" ? "#2563eb" : theme.titleMode,
+                      }}
+                    />
+                    <textarea
+                      value={draftBody}
+                      onChange={(e) => setDraftBody(e.target.value)}
+                      aria-label="Card notes"
+                      placeholder="Write your notes..."
+                      className="absolute resize-none bg-transparent p-0 outline-none placeholder:text-slate-300"
+                      style={{
+                        left: pad,
+                        right: pad,
+                        top: titleOffsetPx({ ...card, style: draftStyle }),
+                        bottom: pad,
+                        overflow: "auto",
+                        ...bodyTextStyle({ ...card, body: draftBody, style: draftStyle }, theme),
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2">
+              <select
+                value={draftStyle.fontFamily}
+                onChange={(e) =>
+                  setDraftStyle((style) => ({ ...style, fontFamily: e.target.value }))
+                }
+                className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:border-soft"
+                aria-label="Font family"
+              >
+                {FONTS.map((font) => (
+                  <option key={font.id} value={font.stack}>
+                    {font.label}
+                  </option>
+                ))}
+              </select>
+              {([
+                ["bold", "Bold"],
+                ["italic", "Italic"],
+                ["underline", "Underline"],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() =>
+                    setDraftStyle((style) => ({ ...style, [key]: !style[key] }))
+                  }
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+                    draftStyle[key]
+                      ? "bg-brand-2/10 text-brand-2"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+              <label className="ml-auto flex items-center gap-2 text-sm text-slate-500">
+                Text size
+                <input
+                  type="number"
+                  min={8}
+                  max={48}
+                  value={draftStyle.fontSize}
+                  onChange={(e) =>
+                    setDraftStyle((style) => ({
+                      ...style,
+                      fontSize: clamp(Number(e.target.value) || 8, 8, 48),
+                    }))
+                  }
+                  className="w-16 rounded-lg border border-slate-200 px-2 py-1.5 text-center text-sm text-ink"
+                />
+              </label>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const idx = EMOJIS.indexOf(draftEmoji);
+                  setDraftEmoji(EMOJIS[(idx + 1) % EMOJIS.length]);
+                }}
+                className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                {draftEmoji ? `Icon ${draftEmoji}` : "Add icon"}
+              </button>
+              <button
+                type="button"
+                onClick={closeEditor}
+                className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={saveEditor}
+                className="rounded-xl bg-brand-gradient px-5 py-2.5 text-sm font-semibold text-white shadow-glow"
+              >
+                Save card
+              </button>
+            </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
     </div>
   );
 }

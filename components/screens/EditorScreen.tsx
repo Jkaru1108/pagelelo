@@ -13,7 +13,6 @@ import {
   Undo,
   Upload,
 } from "@/components/ui/Icons";
-import { Toolbar } from "@/components/editor/Toolbar";
 import { CardListPanel } from "@/components/editor/CardListPanel";
 import { A4Canvas } from "@/components/editor/A4Canvas";
 import { PageNavigator } from "@/components/editor/PageNavigator";
@@ -106,7 +105,6 @@ export function EditorScreen() {
   return (
     <div className={cn("flex h-full w-full flex-col bg-canvas")}>
       <TopBar />
-      <Toolbar />
       <div className="flex flex-1 overflow-hidden">
         <CardListPanel />
         <A4Canvas />
