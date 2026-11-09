@@ -38,8 +38,8 @@ export function CardListPanel() {
   };
 
   return (
-    <aside className="no-print flex w-[256px] shrink-0 flex-col border-r border-slate-200/80 bg-white/70 backdrop-blur-xl">
-      <div className="px-5 pb-3 pt-5">
+    <aside className="no-print flex h-[138px] w-full shrink-0 flex-col border-b border-slate-200/80 bg-white/70 backdrop-blur-xl md:h-auto md:w-[256px] md:border-b-0 md:border-r">
+      <div className="px-4 pb-2 pt-3 md:px-5 md:pb-3 md:pt-5">
         <div className="flex items-center justify-between">
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Cards on this page
@@ -50,7 +50,7 @@ export function CardListPanel() {
         </div>
       </div>
 
-      <div className="soft-scroll flex-1 overflow-y-auto px-4">
+      <div className="soft-scroll flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-3 md:block md:overflow-y-auto md:overflow-x-hidden md:px-4">
         {page.cards.length === 0 && (
           <p className="px-1 py-6 text-center text-sm text-slate-400">
             No cards yet. Add one below.
@@ -60,7 +60,7 @@ export function CardListPanel() {
           axis="y"
           values={page.cards}
           onReorder={onReorder}
-          className="space-y-2.5"
+          className="flex gap-2.5 md:block md:space-y-2.5"
         >
           {page.cards.map((card, i) => {
             const selected = card.id === selectedCardId;
@@ -69,7 +69,7 @@ export function CardListPanel() {
                 key={card.id}
                 value={card}
                 whileDrag={{ scale: 1.03 }}
-                className="list-none"
+                className="list-none min-w-[190px] md:min-w-0"
               >
                 <div
                   onClick={() => selectCard(card.id)}
@@ -131,15 +131,15 @@ export function CardListPanel() {
         </Reorder.Group>
       </div>
 
-      <div className="space-y-3 border-t border-slate-200/70 p-4">
+      <div className="flex items-center gap-2 border-t border-slate-200/70 p-3 md:block md:space-y-3 md:p-4">
         <button
           onClick={addCard}
-          className="relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-soft/70 bg-soft/5 py-3 text-sm font-semibold text-brand-2 transition-colors hover:bg-soft/10"
+          className="relative flex min-w-[150px] flex-1 items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-dashed border-soft/70 bg-soft/5 py-2.5 text-sm font-semibold text-brand-2 transition-colors hover:bg-soft/10 md:w-full md:py-3"
         >
           <Plus className="text-[17px]" /> Add Card
         </button>
 
-        <p className="text-center text-xs text-slate-400">
+        <p className="hidden text-center text-xs text-slate-400 md:block">
           {page.cards.length >= gridFor(getSize(sizeId)).slotsPerPage
             ? "This paper is full. Add a new page to continue."
             : "Cards are added to this paper in order."}

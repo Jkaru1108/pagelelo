@@ -78,7 +78,7 @@ export function SizeScreen() {
                   key={size.id}
                   selected={sizeId === size.id}
                   onClick={() => setSize(size.id)}
-                  className="w-[224px]"
+                  className="w-full max-w-[224px]"
                 >
                   <div className="flex flex-col gap-2 px-6 py-6">
                     <SizePreview aspect={size.wmm / size.hmm} />
@@ -102,7 +102,7 @@ export function SizeScreen() {
                 onClick={() => setScreen("theme")}
                 leftIcon={<Sparkles />}
                 rightIcon={<ArrowRight />}
-                className="min-w-[320px]"
+                className="w-full max-w-[320px]"
               >
                 Next: Choose Theme
               </Button>

@@ -36,6 +36,7 @@
 html {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  height: 100%;
 }
 
 body {
@@ -43,6 +44,26 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   overflow: hidden; /* the app manages its own scroll regions */
+  min-height: 100%;
+  overscroll-behavior: none;
+}
+
+button,
+select,
+input,
+textarea {
+  touch-action: manipulation;
+}
+
+@media (max-width: 767px) {
+  html,
+  body {
+    min-width: 320px;
+  }
+
+  .soft-scroll {
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 /* Selection */

@@ -76,11 +76,11 @@ export function A4Canvas() {
   };
 
   return (
-    <section ref={shellRef} className="flex flex-1 flex-col bg-canvas">
-      <header className="no-print flex h-12 items-center justify-between px-6">
-        <div className="flex items-center gap-3 text-sm">
+    <section ref={shellRef} className="flex min-h-0 flex-1 flex-col bg-canvas">
+      <header className="no-print flex min-h-12 flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-0">
+        <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-3">
           <span className="font-semibold text-ink">A4 Paper</span>
-          <span className="text-slate-400">(210 × 297 mm)</span>
+          <span className="hidden text-slate-400 sm:inline">(210 × 297 mm)</span>
           <Popover
             align="left"
             trigger={(open) => (
@@ -159,9 +159,9 @@ export function A4Canvas() {
         </div>
       </header>
 
-      <div ref={viewportRef} className="soft-scroll relative flex-1 overflow-auto">
+      <div ref={viewportRef} className="soft-scroll relative min-h-0 flex-1 overflow-auto overscroll-contain">
         <div
-          className="flex min-h-full w-full items-center justify-center p-7"
+          className="flex min-h-full min-w-max items-center justify-center p-4 sm:p-7"
           data-canvas-bg="true"
           onPointerDown={(e) => {
             if ((e.target as HTMLElement).dataset.canvasBg) selectCard(null);

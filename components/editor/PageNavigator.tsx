@@ -18,14 +18,14 @@ export function PageNavigator() {
   const deletePage = useStore((s) => s.deletePage);
 
   return (
-    <aside className="no-print flex w-[228px] shrink-0 flex-col border-l border-slate-200/80 bg-white/70 backdrop-blur-xl">
-      <div className="px-5 pb-3 pt-5">
+    <aside className="no-print flex h-[168px] w-full shrink-0 flex-col border-t border-slate-200/80 bg-white/70 backdrop-blur-xl md:h-auto md:w-[228px] md:border-l md:border-t-0">
+      <div className="px-4 pb-2 pt-3 md:px-5 md:pb-3 md:pt-5">
         <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           Pages (A4)
         </h2>
       </div>
 
-      <div className="soft-scroll flex-1 space-y-4 overflow-y-auto px-5 pb-4">
+      <div className="soft-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden px-4 pb-3 md:block md:space-y-4 md:overflow-y-auto md:overflow-x-hidden md:px-5 md:pb-4">
         {pages.map((page, i) => {
           const active = page.id === activePageId;
           return (
@@ -34,7 +34,7 @@ export function PageNavigator() {
               layout
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="relative"
+              className="relative min-w-[150px] md:min-w-0"
             >
               <button
                 onClick={() => setActivePage(page.id)}
@@ -101,7 +101,7 @@ export function PageNavigator() {
         })}
       </div>
 
-      <div className="border-t border-slate-200/70 p-4">
+      <div className="border-t border-slate-200/70 p-3 md:p-4">
         <button
           onClick={addPage}
           className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-600 transition-colors hover:border-soft hover:text-brand-2"

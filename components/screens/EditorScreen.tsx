@@ -27,8 +27,8 @@ function TopBar() {
   const canRedo = useStore((s) => s.future.length > 0);
 
   return (
-    <header className="no-print flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/80 px-5 backdrop-blur-xl">
-      <div className="flex items-center gap-3">
+    <header className="no-print flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-white/80 px-3 py-2 backdrop-blur-xl sm:px-5 sm:py-0">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <LogoMark size={32} />
         <span className="hidden text-[17px] font-bold tracking-tight sm:block">
           <span className="text-ink">Page</span>
@@ -39,7 +39,7 @@ function TopBar() {
           align="left"
           trigger={() => (
             <span className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-slate-100">
-              {docTitle || "Untitled"}
+              <span className="max-w-[120px] truncate sm:max-w-none">{docTitle || "Untitled"}</span>
               <ChevronDown className="text-[15px] text-slate-400" />
             </span>
           )}
@@ -63,7 +63,7 @@ function TopBar() {
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1 sm:gap-2">
         <button
           onClick={undo}
           disabled={!canUndo}
@@ -87,14 +87,14 @@ function TopBar() {
           onClick={() => setScreen("export")}
           leftIcon={<Eye />}
         >
-          Preview
+          <span className="hidden sm:inline">Preview</span>
         </Button>
         <Button
           size="sm"
           onClick={() => setScreen("export")}
           leftIcon={<Upload />}
         >
-          Export
+          <span className="hidden sm:inline">Export</span>
         </Button>
       </div>
     </header>
@@ -105,7 +105,7 @@ export function EditorScreen() {
   return (
     <div className={cn("flex h-full w-full flex-col bg-canvas")}>
       <TopBar />
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         <CardListPanel />
         <A4Canvas />
         <PageNavigator />

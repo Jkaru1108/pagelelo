@@ -329,7 +329,7 @@ export function CanvasCard({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-3 sm:p-5 md:left-[256px] md:right-[228px] md:top-16"
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-2 sm:p-5 md:left-[256px] md:right-[228px] md:top-16"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={closeEditor}
               >
@@ -341,7 +341,7 @@ export function CanvasCard({
             role="dialog"
             aria-modal="true"
             aria-label="Edit card"
-                  className="flex max-h-[96vh] w-full max-w-[1320px] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-float sm:p-6"
+                  className="flex max-h-[calc(100dvh-1rem)] w-full max-w-[1320px] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white p-3 shadow-float sm:max-h-[96vh] sm:p-6"
                   onClick={(e) => e.stopPropagation()}
                 >
             <div className="flex items-center justify-between gap-4">
@@ -419,7 +419,7 @@ export function CanvasCard({
               </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2">
+            <div className="soft-scroll mt-4 flex max-h-32 flex-wrap items-center gap-2 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 p-2">
               <select
                 value={draftStyle.fontFamily}
                 onChange={(e) =>

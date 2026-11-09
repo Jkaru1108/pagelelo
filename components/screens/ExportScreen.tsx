@@ -133,7 +133,7 @@ export function ExportScreen() {
   return (
     <div className="flex h-full w-full flex-col bg-canvas">
       {/* top bar */}
-      <header className="flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/80 px-5 backdrop-blur-xl">
+      <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-white/80 px-3 py-2 backdrop-blur-xl sm:px-5 sm:py-0">
         <div className="flex items-center gap-3">
           <LogoMark size={32} />
           <div>
@@ -157,15 +157,16 @@ export function ExportScreen() {
             onClick={() => run("all", () => exportPDF(projectFromState()))}
             leftIcon={busy === "all" ? <Spinner /> : <Upload />}
           >
-            Download All
+            <span className="hidden sm:inline">Download All</span>
+            <span className="sm:hidden">Download</span>
           </Button>
         </div>
       </header>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
         {/* left: pages */}
-        <aside className="flex w-[210px] shrink-0 flex-col border-r border-slate-200/80 bg-white/70 backdrop-blur-xl">
-          <div className="px-5 pb-1 pt-5">
+        <aside className="flex h-[158px] w-full shrink-0 flex-col border-b border-slate-200/80 bg-white/70 backdrop-blur-xl md:h-auto md:w-[210px] md:border-b-0 md:border-r">
+          <div className="px-4 pb-1 pt-3 md:px-5 md:pt-5">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Pages
             </h2>
@@ -173,13 +174,13 @@ export function ExportScreen() {
               Preview &amp; download page by page.
             </p>
           </div>
-          <div className="soft-scroll flex-1 space-y-3 overflow-y-auto p-4">
+          <div className="soft-scroll flex min-h-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden p-3 md:block md:space-y-3 md:overflow-y-auto md:overflow-x-hidden md:p-4">
             {pages.map((page, i) => (
               <button
                 key={page.id}
                 onClick={() => setIndex(i)}
                 className={cn(
-                  "block w-full rounded-2xl p-[2px] text-left transition-shadow",
+                  "block min-w-[132px] rounded-2xl p-[2px] text-left transition-shadow md:w-full md:min-w-0",
                   i === index ? "shadow-glow" : "shadow-soft hover:shadow-float",
                 )}
                 style={{
@@ -213,14 +214,14 @@ export function ExportScreen() {
         </aside>
 
         {/* center: preview */}
-        <section className="flex flex-1 flex-col overflow-hidden bg-canvas">
-          <header className="flex h-12 items-center px-6">
-            <div className="text-sm">
+        <section className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
+          <header className="flex min-h-12 items-center px-4 sm:px-6">
+            <div className="truncate text-sm">
               <span className="font-semibold text-ink">Print Preview</span>{" "}
               <span className="text-slate-400">· A4 (210 × 297 mm)</span>
             </div>
           </header>
-          <div className="soft-scroll flex flex-1 items-center justify-center overflow-auto p-8">
+          <div className="soft-scroll flex min-h-0 flex-1 items-center justify-center overflow-auto p-4 sm:p-8">
             <motion.div
               key={current?.id}
               initial={{ opacity: 0, y: 12, scale: 0.99 }}
@@ -256,7 +257,7 @@ export function ExportScreen() {
         </section>
 
         {/* right: summary + export */}
-        <aside className="soft-scroll w-[320px] shrink-0 space-y-5 overflow-y-auto border-l border-slate-200/80 bg-white/70 p-5 backdrop-blur-xl">
+        <aside className="soft-scroll max-h-[42vh] w-full shrink-0 space-y-5 overflow-y-auto border-t border-slate-200/80 bg-white/70 p-4 backdrop-blur-xl md:max-h-none md:w-[320px] md:border-l md:border-t-0 md:p-5">
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-soft">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Summary

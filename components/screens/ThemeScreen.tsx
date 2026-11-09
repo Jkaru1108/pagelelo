@@ -139,7 +139,7 @@ export function ThemeScreen() {
     <div className="relative h-full w-full overflow-hidden bg-canvas">
       <Blobs />
 
-      <div className="absolute left-6 top-6 z-10">
+      <div className="absolute left-3 top-3 z-10 sm:left-6 sm:top-6">
         <Button variant="secondary" size="sm" onClick={() => setScreen("size")} leftIcon={<ArrowLeft />}>
           Back
         </Button>
@@ -160,7 +160,7 @@ export function ThemeScreen() {
             <motion.div variants={riseItem} className="mt-6">
               <div className="flex items-center gap-4 rounded-full border border-white/70 bg-white/60 px-5 py-2 shadow-soft backdrop-blur-md">
                 <Step n={1} label="Choose Size" state="done" />
-                <span className="h-px w-10 bg-slate-300" />
+                <span className="hidden h-px w-10 bg-slate-300 sm:block" />
                 <Step n={2} label="Choose Theme" state="active" />
               </div>
             </motion.div>
